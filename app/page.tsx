@@ -1,67 +1,36 @@
-const upcomingEvents = [
-  {
-    month: "JAN",
-    day: "14",
-    weekday: "THU",
-    title: "Problem Set 01",
-    course: "MATH 204 · Linear Algebra",
-    time: "11:59 PM",
-    kind: "assignment",
-  },
-  {
-    month: "JAN",
-    day: "20",
-    weekday: "WED",
-    title: "Reading quiz",
-    course: "ECON 201 · Microeconomics",
-    time: "9:00 AM",
-    kind: "quiz",
-  },
-  {
-    month: "JAN",
-    day: "29",
-    weekday: "FRI",
-    title: "Midterm exam",
-    course: "COMP 248 · Object-Oriented Programming",
-    time: "1:00 PM",
-    kind: "exam",
-  },
-];
+"use client";
 
-const courses = [
-  {
-    code: "COMP 248",
-    name: "Object-Oriented Programming",
-    instructor: "Computer Science",
-    dates: 7,
-    color: "violet",
-    initials: "C",
-  },
-  {
-    code: "MATH 204",
-    name: "Linear Algebra",
-    instructor: "Mathematics",
-    dates: 6,
-    color: "mint",
-    initials: "M",
-  },
-  {
-    code: "ECON 201",
-    name: "Introduction to Microeconomics",
-    instructor: "Economics",
-    dates: 5,
-    color: "peach",
-    initials: "E",
-  },
-];
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { courseRecordsSchema, type CourseRecord } from "@/lib/events";
 
-const calendarDays = [
-  null, null, null, null, 1, 2, 3,
-  4, 5, 6, 7, 8, 9, 10,
-  11, 12, 13, 14, 15, 16, 17,
-  18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31,
-];
+type DashboardEvent = CourseRecord["events"][number] & {
+  course: CourseRecord;
+};
+
+function localDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function eventDateLabel(date: string) {
+  const parsed = new Date(`${date}T12:00:00`);
+  return {
+    month: parsed.toLocaleDateString("en", { month: "short" }).toUpperCase(),
+    day: parsed.toLocaleDateString("en", { day: "2-digit" }),
+    weekday: parsed.toLocaleDateString("en", { weekday: "short" }).toUpperCase(),
+  };
+}
+
+function initials(course: CourseRecord) {
+  return (course.code || course.name).trim().charAt(0).toUpperCase();
+}
+
+function colorFor(index: number) {
+  return ["violet", "mint", "peach"][index % 3];
+}
 
 function Icon({
   name,
@@ -114,6 +83,80 @@ function BrandMark() {
 }
 
 export default function Home() {
+  const [courses, setCourses] = useState<CourseRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [today, setToday] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/courses")
+      .then(async (response) => {
+        const body: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
+              ? body.error
+              : "Could not load your courses.";
+          throw new Error(message);
+        }
+        const parsed = courseRecordsSchema.safeParse(body);
+        if (!parsed.success) throw new Error("The server returned course data in an unexpected format.");
+        if (active) {
+          setCourses(parsed.data);
+          setToday(localDateKey(new Date()));
+          setLoadError("");
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setToday(localDateKey(new Date()));
+          setLoadError(cause instanceof Error ? cause.message : "Could not load your courses.");
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const allEvents: DashboardEvent[] = courses.flatMap((course) =>
+    course.events.map((event) => ({ ...event, course })),
+  );
+  const upcomingEvents = allEvents
+    .filter((event) => !today || event.date >= today)
+    .sort((left, right) => left.date.localeCompare(right.date))
+    .slice(0, 3);
+  const nextEvent = upcomingEvents[0];
+  const calendarDate = nextEvent
+    ? new Date(`${nextEvent.date}T12:00:00`)
+    : today
+      ? new Date(`${today}T12:00:00`)
+      : new Date(2000, 0, 1);
+  const calendarYear = calendarDate.getFullYear();
+  const calendarMonth = calendarDate.getMonth();
+  const monthName = today
+    ? calendarDate.toLocaleDateString("en", { month: "long", year: "numeric" })
+    : "This month";
+  const firstDayOffset = (new Date(calendarYear, calendarMonth, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+  const calendarDays: Array<number | null> = today
+    ? [
+        ...Array.from({ length: firstDayOffset }, () => null),
+        ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
+      ]
+    : [];
+  const eventDays = new Set(
+    allEvents
+      .filter((event) => event.date.startsWith(`${calendarYear}-${String(calendarMonth + 1).padStart(2, "0")}-`))
+      .map((event) => Number(event.date.slice(8, 10))),
+  );
+  const semesterName = courses.find((course) => course.term)?.term || "Your semester";
+  const courseCount = String(courses.length).padStart(2, "0");
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -126,10 +169,10 @@ export default function Home() {
           <span className="semester-label">YOUR WORKSPACE</span>
           <div className="semester-value">
             <span className="semester-dot" />
-            <span>Winter 2027</span>
+            <span>{semesterName}</span>
             <Icon name="chevron" size={15} />
           </div>
-          <span className="school-name">Concordia University</span>
+          <span className="school-name">{courses.find((course) => course.school)?.school || "Add your first course"}</span>
         </div>
 
         <nav className="side-nav" aria-label="Main navigation">
@@ -138,7 +181,7 @@ export default function Home() {
             <Icon name="grid" /><span>Overview</span>
           </a>
           <a className="nav-link" href="#my-courses">
-            <Icon name="book" /><span>My courses</span><span className="nav-count">3</span>
+            <Icon name="book" /><span>My courses</span><span className="nav-count">{courses.length}</span>
           </a>
           <a className="nav-link" href="#upcoming">
             <Icon name="calendar" /><span>Calendar</span>
@@ -153,37 +196,34 @@ export default function Home() {
       </aside>
 
       <main className="main-panel" id="overview">
-        <header className="topbar">
-          <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-slash">/</span><strong>Overview</strong></div>
-        </header>
 
         <div className="dashboard-content">
-          <div className="preview-banner"><span className="preview-dot" /> DASHBOARD PREVIEW <span className="preview-divider">·</span> Sample semester data</div>
+          <div className="preview-banner"><span className="preview-dot" /> YOUR SEMESTER AT A GLANCE <span className="preview-divider">·</span> Course dates in one place</div>
 
           <section className="welcome-row" aria-labelledby="welcome-title">
             <div>
-              <div className="eyebrow"><span className="eyebrow-line" /> WINTER 2027 <span className="eyebrow-dot">·</span> CONCORDIA UNIVERSITY</div>
+              <div className="eyebrow"><span className="eyebrow-line" /> {semesterName.toUpperCase()} <span className="eyebrow-dot">·</span> {courses.find((course) => course.school)?.school.toUpperCase() || "YOUR COURSES"}</div>
               <h1 id="welcome-title">Make room for<br className="desktop-break" /> the important stuff.</h1>
               <p className="welcome-copy">A little more clarity for everything this semester has in store.</p>
             </div>
-            <button className="primary-button" type="button"><Icon name="plus" size={18} /> Add a syllabus</button>
+            <Link className="primary-button" href="/courses/new"><Icon name="plus" size={18} /> Add a course</Link>
           </section>
 
           <section className="stats-grid" aria-label="Semester at a glance">
             <article className="stat-card">
               <div className="stat-top"><span className="stat-icon stat-icon-lavender"><Icon name="book" size={18} /></span><span className="stat-caption">IN YOUR WORKSPACE</span></div>
-              <div className="stat-value">03 <span>courses</span></div>
+              <div className="stat-value">{courseCount} <span>courses</span></div>
               <div className="stat-foot"><span className="status-indicator status-lavender" /> All in one place</div>
             </article>
             <article className="stat-card">
               <div className="stat-top"><span className="stat-icon stat-icon-mint"><Icon name="calendar" size={18} /></span><span className="stat-caption">DATES ON YOUR RADAR</span></div>
-              <div className="stat-value">18 <span>important dates</span></div>
-              <div className="stat-foot"><span className="status-indicator status-mint" /> Across your syllabi</div>
+              <div className="stat-value">{String(allEvents.length).padStart(2, "0")} <span>important dates</span></div>
+              <div className="stat-foot"><span className="status-indicator status-mint" /> Across your courses</div>
             </article>
             <article className="stat-card stat-card-next">
               <div className="stat-top"><span className="stat-icon stat-icon-peach"><Icon name="clock" size={18} /></span><span className="stat-caption">COMING UP NEXT</span></div>
-              <div className="stat-value">16 <span>days</span></div>
-              <div className="stat-foot"><span className="status-indicator status-peach" /> Problem Set 01 · Jan 14</div>
+              <div className="stat-value">{nextEvent ? eventDateLabel(nextEvent.date).day : "—"} <span>{nextEvent ? eventDateLabel(nextEvent.date).month : "all clear"}</span></div>
+              <div className="stat-foot"><span className="status-indicator status-peach" /> {nextEvent?.title || "No upcoming dates"}</div>
             </article>
           </section>
 
@@ -193,50 +233,60 @@ export default function Home() {
                 <div><div className="section-kicker">KEEP AN EYE ON</div><h2 id="upcoming-title">Upcoming dates</h2></div>
                 <a className="text-link" href="#mini-calendar">View calendar <Icon name="arrow" size={15} /></a>
               </div>
+              {loadError && <div className="dashboard-error" role="alert">{loadError}</div>}
               <div className="event-list">
+                {!isLoading && !loadError && upcomingEvents.length === 0 && (
+                  <div className="dashboard-empty">
+                    <p>{courses.length ? "No upcoming course dates. Add one whenever you’re ready." : "Your course dates will show up here once you add a course."}</p>
+                    <Link href="/courses/new">Add a course <Icon name="arrow" size={14} /></Link>
+                  </div>
+                )}
                 {upcomingEvents.map((event) => (
-                  <article className="event-row" key={event.title}>
-                    <div className={`event-date event-date-${event.kind}`}><span>{event.month}</span><strong>{event.day}</strong><span>{event.weekday}</span></div>
-                    <div className="event-info"><h3>{event.title}</h3><p>{event.course}</p></div>
-                    <div className="event-time"><Icon name="clock" size={14} />{event.time}</div>
-                    <span className={`event-type event-type-${event.kind}`}>{event.kind}</span>
+                  <article className="event-row" key={event.id}>
+                    <div className={`event-date event-date-${event.type}`}><span>{eventDateLabel(event.date).month}</span><strong>{eventDateLabel(event.date).day}</strong><span>{eventDateLabel(event.date).weekday}</span></div>
+                    <div className="event-info"><h3>{event.title}</h3><p>{event.course.code ? `${event.course.code} · ` : ""}{event.course.name}</p></div>
+                    <div className="event-time">{event.time ? <><Icon name="clock" size={14} />{new Date(`2000-01-01T${event.time}`).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })}</> : "All day"}</div>
+                    <span className={`event-type event-type-${event.type}`}>{event.type}</span>
                   </article>
                 ))}
               </div>
-              <div className="upcoming-foot"><span className="small-check"><Icon name="check" size={13} /></span><span>You’re all caught up. More dates will appear here.</span></div>
+              {!isLoading && upcomingEvents.length > 0 && <div className="upcoming-foot"><span className="small-check"><Icon name="check" size={13} /></span><span>Showing your next {upcomingEvents.length} important dates.</span></div>}
             </section>
 
             <section className="panel calendar-panel" id="mini-calendar" aria-labelledby="calendar-title">
               <div className="panel-heading calendar-heading">
-                <div><div className="section-kicker">YOUR MONTH, AT A GLANCE</div><h2 id="calendar-title">January 2027</h2></div>
-                <span className="calendar-page-count">01 <span>/</span> 04</span>
+                <div><div className="section-kicker">YOUR MONTH, AT A GLANCE</div><h2 id="calendar-title">{monthName}</h2></div>
+                <span className="calendar-page-count">{String(eventDays.size).padStart(2, "0")} <span>dates</span></span>
               </div>
-              <div className="mini-calendar" role="img" aria-label="January 2027 calendar with important dates marked on the 14th, 20th, and 29th">
+              <div className="mini-calendar" aria-label={`${monthName} calendar`}>
                 {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => <span className="calendar-weekday" key={`${day}-${index}`}>{day}</span>)}
                 {calendarDays.map((day, index) => (
-                  <span className={`calendar-day${day === 14 || day === 20 || day === 29 ? " has-event" : ""}${day === 14 ? " calendar-today" : ""}`} key={index}>
+                  <span className={`calendar-day${day !== null && eventDays.has(day) ? " has-event" : ""}${day !== null && today === `${calendarYear}-${String(calendarMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` ? " calendar-today" : ""}`} key={index}>
                     {day}
-                    {day === 14 || day === 20 || day === 29 ? <i /> : null}
+                    {day !== null && eventDays.has(day) ? <i /> : null}
                   </span>
                 ))}
               </div>
-              <div className="calendar-legend"><span className="legend-dot" /> Important course date <span className="legend-note">3 this month</span></div>
+              <div className="calendar-legend"><span className="legend-dot" /> Important course dates <span className="legend-note">{eventDays.size} this month</span></div>
             </section>
           </div>
 
           <section className="courses-section" id="my-courses" aria-labelledby="courses-title">
             <div className="panel-heading courses-heading">
-              <div><div className="section-kicker">THE FULL PICTURE</div><h2 id="courses-title">Your courses <span className="heading-count">03</span></h2></div>
-              <a className="text-link" href="#my-courses">All courses <Icon name="arrow" size={15} /></a>
+              <div><div className="section-kicker">THE FULL PICTURE</div><h2 id="courses-title">Your courses <span className="heading-count">{courseCount}</span></h2></div>
+              <Link className="text-link" href="/courses/new">Add course <Icon name="arrow" size={15} /></Link>
             </div>
             <div className="course-grid">
-              {courses.map((course) => (
-                <article className="course-card" key={course.code}>
-                  <div className={`course-monogram course-${course.color}`}>{course.initials}</div>
-                  <div className="course-copy"><div className="course-code">{course.code}</div><h3>{course.name}</h3><p>{course.instructor}</p></div>
-                  <div className="course-card-foot"><span><span className={`course-dot course-dot-${course.color}`} />{course.dates} important dates</span><Icon name="chevron" size={16} /></div>
-                </article>
+              {courses.map((course, index) => (
+                <Link className="course-card" href={`/courses/${course.id}`} key={course.id}>
+                  <div className={`course-monogram course-${colorFor(index)}`}>{initials(course)}</div>
+                  <div className="course-copy"><div className="course-code">{course.code || "COURSE"}</div><h3>{course.name}</h3><p>{course.term || course.school}</p></div>
+                  <div className="course-card-foot"><span><span className={`course-dot course-dot-${colorFor(index)}`} />{course.events.length} important dates</span><Icon name="chevron" size={16} /></div>
+                </Link>
               ))}
+              {!isLoading && courses.length === 0 && !loadError && (
+                <div className="course-empty"><span className="course-empty-mark">+</span><div><strong>Start with a course</strong><p>Add a syllabus or enter course details manually.</p></div><Link href="/courses/new" aria-label="Add your first course">→</Link></div>
+              )}
             </div>
           </section>
 
