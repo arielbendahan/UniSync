@@ -149,29 +149,12 @@ export default function Home() {
           </span>
         </nav>
 
-        <div className="sidebar-bottom">
-          <div className="sidebar-note-icon"><Icon name="sparkle" size={16} /></div>
-          <p className="sidebar-note-title">A calmer semester starts here.</p>
-          <p className="sidebar-note-copy">Your course dates, all in one place.</p>
-          <div className="sidebar-progress"><span /></div>
-          <div className="sidebar-note-foot"><span>YOUR PLANNER</span><span>01 / 03</span></div>
-        </div>
 
-        <div className="profile-row">
-          <div className="profile-avatar">S</div>
-          <div className="profile-copy"><strong>Student</strong><span>Personal workspace</span></div>
-          <span className="profile-menu" aria-hidden="true">···</span>
-        </div>
       </aside>
 
       <main className="main-panel" id="overview">
         <header className="topbar">
           <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-slash">/</span><strong>Overview</strong></div>
-          <div className="topbar-actions">
-            <div className="search-box"><Icon name="search" size={17} /><span>Search anything</span><kbd>⌘ K</kbd></div>
-            <span className="topbar-icon" aria-label="Notifications"><Icon name="bell" size={18} /><i /></span>
-            <div className="topbar-avatar">S</div>
-          </div>
         </header>
 
         <div className="dashboard-content">
