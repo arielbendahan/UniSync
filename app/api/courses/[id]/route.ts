@@ -54,6 +54,9 @@ export async function PUT(request: Request, { params }: RouteParams) {
           term: parsed.data.term,
           school: parsed.data.school,
           sourceFileName: parsed.data.sourceFileName,
+          finalExamDatePending: parsed.data.finalExamDatePending,
+          finalExamSourceQuote: parsed.data.finalExamSourceQuote,
+          finalExamSourcePage: parsed.data.finalExamSourcePage,
           updatedAt: new Date(),
         })
         .where(eq(courses.id, id))
@@ -78,5 +81,29 @@ export async function PUT(request: Request, { params }: RouteParams) {
   } catch (error) {
     console.error("Failed to update course in PostgreSQL.", error);
     return NextResponse.json({ error: "Could not update this course. Check your database connection and try again." }, { status: 503 });
+  }
+}
+
+export async function DELETE(_request: Request, { params }: RouteParams) {
+  const { id } = await params;
+  if (!z.string().uuid().safeParse(id).success) {
+    return NextResponse.json({ error: "Invalid course ID." }, { status: 400 });
+  }
+
+  try {
+    const db = getDb();
+    const [deletedCourse] = await db
+      .delete(courses)
+      .where(eq(courses.id, id))
+      .returning({ id: courses.id });
+
+    if (!deletedCourse) return NextResponse.json({ error: "Course not found." }, { status: 404 });
+    return NextResponse.json({ message: "Course deleted." });
+  } catch (error) {
+    console.error("Failed to delete course from PostgreSQL.", error);
+    return NextResponse.json(
+      { error: "Could not delete this course. Check your database connection and try again." },
+      { status: 503 },
+    );
   }
 }

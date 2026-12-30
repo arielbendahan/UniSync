@@ -806,6 +806,47 @@ p {
   align-items: center;
 }
 
+.calendar-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.calendar-month-controls {
+  display: flex;
+  gap: 3px;
+}
+
+.calendar-nav-button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid #e8ede8;
+  border-radius: 6px;
+  background: #fff;
+  color: #64746a;
+  cursor: pointer;
+}
+
+.calendar-nav-button:hover:not(:disabled) {
+  border-color: #cbd9ce;
+  background: #f7faf7;
+  color: #315d4c;
+}
+
+.calendar-nav-button:focus-visible,
+.course-delete-button:focus-visible,
+.course-card-content:focus-visible {
+  outline: 2px solid #82a58a;
+  outline-offset: 2px;
+}
+
+.calendar-nav-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .calendar-page-count {
   color: #607365;
   font-size: 10px;
@@ -925,10 +966,47 @@ p {
 }
 
 .course-card {
+  position: relative;
   display: flex;
   min-height: 137px;
   flex-direction: column;
+  padding: 0;
+}
+
+.course-card-content {
+  display: flex;
+  min-height: 100%;
+  flex: 1;
+  flex-direction: column;
   padding: 13px 14px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.course-delete-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #87938a;
+  cursor: pointer;
+}
+
+.course-delete-button:hover:not(:disabled) {
+  border-color: #f0d7d4;
+  background: #fff8f7;
+  color: #a64c45;
+}
+
+.course-delete-button:disabled {
+  cursor: wait;
+  opacity: 0.55;
 }
 
 .course-monogram {
@@ -995,6 +1073,17 @@ p {
   border-top: 1px solid #f0f2ef;
   color: #87938a;
   font-size: 8px;
+}
+
+.pending-exam-badge {
+  width: fit-content;
+  margin-top: 8px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #fff8e9;
+  color: #89744d;
+  font-size: 8px;
+  line-height: 1.3;
 }
 
 .course-card-foot > span {
@@ -1139,8 +1228,6 @@ p {
 }
 
 .course-card {
-  color: inherit;
-  text-decoration: none;
   transition: border-color 150ms ease, transform 150ms ease;
 }
 
@@ -1601,6 +1688,59 @@ p {
 .source-file-note strong {
   color: #65756a;
   font-weight: 600;
+}
+
+.pending-exam-note {
+  display: grid;
+  gap: 9px;
+  margin-top: 13px;
+  padding: 12px;
+  border: 1px solid #eadfca;
+  border-radius: 8px;
+  background: #fffcf5;
+  color: #5e634f;
+}
+
+.pending-exam-note > div > strong {
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.pending-exam-note p {
+  margin: 4px 0 0;
+  color: #777a6d;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.pending-exam-note blockquote {
+  margin: 0;
+  padding-left: 9px;
+  border-left: 2px solid #d5c9a9;
+  color: #787768;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.pending-exam-note blockquote span {
+  color: #9a998d;
+}
+
+.pending-exam-note label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #6f786b;
+  font-size: 9px;
+}
+
+.pending-exam-note input {
+  accent-color: #52775b;
+}
+
+.pending-exam-note-checked {
+  border-color: #dce8dc;
+  background: #f7fbf6;
 }
 
 .review-events-heading {

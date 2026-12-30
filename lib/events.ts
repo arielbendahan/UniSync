@@ -37,6 +37,9 @@ export const courseInputSchema = z.object({
   term: z.string().trim().max(80),
   school: z.string().trim().max(120),
   sourceFileName: z.string().trim().max(255).nullable(),
+  finalExamDatePending: z.boolean().default(false),
+  finalExamSourceQuote: z.string().max(1200).default(""),
+  finalExamSourcePage: z.number().int().min(1).max(1000).nullable().default(null),
   events: eventListSchema,
 });
 
@@ -44,6 +47,9 @@ export const extractedSyllabusSchema = z.object({
   courseName: z.string().max(160),
   courseCode: z.string().max(40),
   term: z.string().max(80),
+  finalExamDatePending: z.boolean(),
+  finalExamSourceQuote: z.string().max(1200),
+  finalExamSourcePage: z.number().int().min(1).max(1000).nullable(),
   events: z.array(
     z.object({
       title: z.string().min(1).max(160),
@@ -66,6 +72,9 @@ export const courseRecordSchema = z.object({
   term: z.string(),
   school: z.string(),
   sourceFileName: z.string().nullable(),
+  finalExamDatePending: z.boolean(),
+  finalExamSourceQuote: z.string(),
+  finalExamSourcePage: z.number().int().min(1).max(1000).nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   events: z.array(

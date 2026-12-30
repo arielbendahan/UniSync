@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   integer,
   pgTable,
@@ -15,6 +16,9 @@ export const courses = pgTable("courses", {
   term: varchar("term", { length: 80 }).notNull().default(""),
   school: varchar("school", { length: 120 }).notNull().default(""),
   sourceFileName: varchar("source_file_name", { length: 255 }),
+  finalExamDatePending: boolean("final_exam_date_pending").notNull().default(false),
+  finalExamSourceQuote: text("final_exam_source_quote").notNull().default(""),
+  finalExamSourcePage: integer("final_exam_source_page"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

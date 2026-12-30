@@ -18,6 +18,9 @@ type CourseDraft = {
   term: string;
   school: string;
   sourceFileName: string | null;
+  finalExamDatePending: boolean;
+  finalExamSourceQuote: string;
+  finalExamSourcePage: number | null;
 };
 
 const emptyDraft: CourseDraft = {
@@ -26,6 +29,9 @@ const emptyDraft: CourseDraft = {
   term: "",
   school: "Concordia University",
   sourceFileName: null,
+  finalExamDatePending: false,
+  finalExamSourceQuote: "",
+  finalExamSourcePage: null,
 };
 
 const eventTypes = [
@@ -69,6 +75,9 @@ function courseToDraft(course: CourseRecord): CourseDraft {
     term: course.term,
     school: course.school,
     sourceFileName: course.sourceFileName,
+    finalExamDatePending: course.finalExamDatePending,
+    finalExamSourceQuote: course.finalExamSourceQuote,
+    finalExamSourcePage: course.finalExamSourcePage,
   };
 }
 
@@ -121,7 +130,7 @@ export default function CourseEditor({ courseId }: { courseId?: string }) {
     };
   }, [courseId]);
 
-  function updateCourse(field: keyof CourseDraft, value: string) {
+  function updateCourse(field: "name" | "code" | "term" | "school", value: string) {
     setCourse((current) => ({ ...current, [field]: value }));
   }
 
@@ -171,6 +180,9 @@ export default function CourseEditor({ courseId }: { courseId?: string }) {
         code: result.courseCode || current.code,
         term: result.term || current.term,
         sourceFileName: file.name,
+        finalExamDatePending: result.finalExamDatePending,
+        finalExamSourceQuote: result.finalExamSourceQuote,
+        finalExamSourcePage: result.finalExamSourcePage,
       }));
       setEvents(
         result.events.map((event) => ({
@@ -349,6 +361,37 @@ export default function CourseEditor({ courseId }: { courseId?: string }) {
                 </label>
               </div>
               {course.sourceFileName && <p className="source-file-note">From syllabus: <strong>{course.sourceFileName}</strong> · original PDF is not saved</p>}
+              {(course.finalExamDatePending || course.finalExamSourceQuote) && (
+                <div className={`pending-exam-note${course.finalExamDatePending ? "" : " pending-exam-note-checked"}`} role="note">
+                  <div>
+                    <strong>{course.finalExamDatePending ? "Final exam date still to come" : "Final exam schedule checked"}</strong>
+                    <p>
+                      {course.finalExamDatePending
+                        ? "The syllabus says the exam department will publish or schedule this date later. Check its schedule and add the date above when available."
+                        : "You marked this exam-schedule reminder as checked."}
+                    </p>
+                  </div>
+                  {course.finalExamSourceQuote && (
+                    <blockquote>
+                      “{course.finalExamSourceQuote}”
+                      {course.finalExamSourcePage && <span> · Page {course.finalExamSourcePage}</span>}
+                    </blockquote>
+                  )}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!course.finalExamDatePending}
+                      onChange={(change) =>
+                        setCourse((current) => ({
+                          ...current,
+                          finalExamDatePending: !change.target.checked,
+                        }))
+                      }
+                    />
+                    I’ve checked the exam department’s schedule
+                  </label>
+                </div>
+              )}
             </section>
 
             <section className="review-section">

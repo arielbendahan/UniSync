@@ -52,6 +52,9 @@ export async function POST(request: Request) {
           term: parsed.data.term,
           school: parsed.data.school,
           sourceFileName: parsed.data.sourceFileName,
+          finalExamDatePending: parsed.data.finalExamDatePending,
+          finalExamSourceQuote: parsed.data.finalExamSourceQuote,
+          finalExamSourcePage: parsed.data.finalExamSourcePage,
         })
         .returning();
 

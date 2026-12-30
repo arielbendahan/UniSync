@@ -7,6 +7,9 @@ const geminiResponseSchema = {
     courseName: { type: "STRING" },
     courseCode: { type: "STRING" },
     term: { type: "STRING" },
+    finalExamDatePending: { type: "BOOLEAN" },
+    finalExamSourceQuote: { type: "STRING" },
+    finalExamSourcePage: { type: "INTEGER", nullable: true },
     events: {
       type: "ARRAY",
       items: {
@@ -27,8 +30,24 @@ const geminiResponseSchema = {
       },
     },
   },
-  required: ["courseName", "courseCode", "term", "events"],
-  propertyOrdering: ["courseName", "courseCode", "term", "events"],
+  required: [
+    "courseName",
+    "courseCode",
+    "term",
+    "finalExamDatePending",
+    "finalExamSourceQuote",
+    "finalExamSourcePage",
+    "events",
+  ],
+  propertyOrdering: [
+    "courseName",
+    "courseCode",
+    "term",
+    "finalExamDatePending",
+    "finalExamSourceQuote",
+    "finalExamSourcePage",
+    "events",
+  ],
 };
 
 export async function POST(request: Request) {
@@ -66,6 +85,9 @@ Rules:
 - Return dates as YYYY-MM-DD. Resolve years only from an explicitly stated term or date context; do not guess a year. If a date cannot be resolved confidently, omit that item.
 - Return times as 24-hour HH:mm or null when the syllabus does not specify a time.
 - For each event, include a short exact quotation from the syllabus and its 1-based PDF page number. If either cannot be identified, use an empty quotation or null page rather than guessing.
+- Set finalExamDatePending to true only when the syllabus explicitly says the final exam date will be assigned, scheduled, or published later by an exam department, registrar, or similar office. Do not set it merely because no final exam date appears.
+- When finalExamDatePending is true, include the exact wording that explains the date is pending in finalExamSourceQuote and its 1-based PDF page in finalExamSourcePage. If you cannot identify a supporting quotation, return an empty quote and null page.
+- If the syllabus gives a specific final exam date, include it as a normal exam event and set finalExamDatePending to false. Never infer or invent an exam date.
 - Do not infer dates from a generic week, unit, or topic. Do not invent course details.
 - Use an empty string for course name, code, or term if the document does not state it.
 - Include all clearly dated items, without duplicates.`;

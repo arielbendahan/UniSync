@@ -36,7 +36,7 @@ function Icon({
   name,
   size = 18,
 }: {
-  name: "grid" | "book" | "calendar" | "settings" | "plus" | "search" | "bell" | "arrow" | "clock" | "check" | "sparkle" | "chevron";
+  name: "grid" | "book" | "calendar" | "settings" | "plus" | "search" | "bell" | "arrow" | "clock" | "check" | "sparkle" | "chevron" | "chevron-left" | "trash";
   size?: number;
 }) {
   const paths = {
@@ -52,6 +52,8 @@ function Icon({
     check: <><path d="m5 12 4 4L19 6" /></>,
     sparkle: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14Z" /></>,
     chevron: <path d="m9 18 6-6-6-6" />,
+    "chevron-left": <path d="m15 18-6-6 6-6" />,
+    trash: <><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6" /><path d="M10 11v5m4-5v5" /></>,
   };
 
   return (
@@ -87,6 +89,9 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [today, setToday] = useState("");
+  const [viewedMonth, setViewedMonth] = useState<Date | null>(null);
+  const [deletingCourseId, setDeletingCourseId] = useState<string | null>(null);
+  const [courseDeleteError, setCourseDeleteError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -103,14 +108,18 @@ export default function Home() {
         const parsed = courseRecordsSchema.safeParse(body);
         if (!parsed.success) throw new Error("The server returned course data in an unexpected format.");
         if (active) {
+          const now = new Date();
           setCourses(parsed.data);
-          setToday(localDateKey(new Date()));
+          setToday(localDateKey(now));
+          setViewedMonth(new Date(now.getFullYear(), now.getMonth(), 1));
           setLoadError("");
         }
       })
       .catch((cause: unknown) => {
         if (active) {
-          setToday(localDateKey(new Date()));
+          const now = new Date();
+          setToday(localDateKey(now));
+          setViewedMonth(new Date(now.getFullYear(), now.getMonth(), 1));
           setLoadError(cause instanceof Error ? cause.message : "Could not load your courses.");
         }
       })
@@ -123,6 +132,35 @@ export default function Home() {
     };
   }, []);
 
+  async function deleteCourse(course: CourseRecord) {
+    const courseLabel = course.code ? `${course.code} — ${course.name}` : course.name;
+    const confirmation =
+      course.events.length > 0
+        ? `Delete ${courseLabel} and its ${course.events.length} saved date${course.events.length === 1 ? "" : "s"}? This cannot be undone.`
+        : `Delete ${courseLabel}? This cannot be undone.`;
+    if (!window.confirm(confirmation)) return;
+
+    setCourseDeleteError("");
+    setDeletingCourseId(course.id);
+    try {
+      const response = await fetch(`/api/courses/${course.id}`, { method: "DELETE" });
+      if (!response.ok) {
+        const body: unknown = await response.json().catch(() => null);
+        const message =
+          typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
+            ? body.error
+            : "Could not delete this course.";
+        throw new Error(message);
+      }
+
+      setCourses((current) => current.filter((item) => item.id !== course.id));
+    } catch (cause) {
+      setCourseDeleteError(cause instanceof Error ? cause.message : "Could not delete this course.");
+    } finally {
+      setDeletingCourseId(null);
+    }
+  }
+
   const allEvents: DashboardEvent[] = courses.flatMap((course) =>
     course.events.map((event) => ({ ...event, course })),
   );
@@ -131,22 +169,19 @@ export default function Home() {
     .sort((left, right) => left.date.localeCompare(right.date))
     .slice(0, 3);
   const nextEvent = upcomingEvents[0];
-  const calendarDate = nextEvent
-    ? new Date(`${nextEvent.date}T12:00:00`)
-    : today
-      ? new Date(`${today}T12:00:00`)
-      : new Date(2000, 0, 1);
-  const calendarYear = calendarDate.getFullYear();
-  const calendarMonth = calendarDate.getMonth();
-  const monthName = today
-    ? calendarDate.toLocaleDateString("en", { month: "long", year: "numeric" })
+  const calendarYear = viewedMonth?.getFullYear() ?? 2000;
+  const calendarMonth = viewedMonth?.getMonth() ?? 0;
+  const monthName = viewedMonth
+    ? viewedMonth.toLocaleDateString("en", { month: "long", year: "numeric" })
     : "This month";
-  const firstDayOffset = (new Date(calendarYear, calendarMonth, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
-  const calendarDays: Array<number | null> = today
+  const firstDayOffset = viewedMonth ? (new Date(calendarYear, calendarMonth, 1).getDay() + 6) % 7 : 0;
+  const daysInMonth = viewedMonth ? new Date(calendarYear, calendarMonth + 1, 0).getDate() : 0;
+  const trailingDayCount = viewedMonth ? (7 - ((firstDayOffset + daysInMonth) % 7)) % 7 : 0;
+  const calendarDays: Array<number | null> = viewedMonth
     ? [
         ...Array.from({ length: firstDayOffset }, () => null),
         ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
+        ...Array.from({ length: trailingDayCount }, () => null),
       ]
     : [];
   const eventDays = new Set(
@@ -255,7 +290,40 @@ export default function Home() {
 
             <section className="panel calendar-panel" id="mini-calendar" aria-labelledby="calendar-title">
               <div className="panel-heading calendar-heading">
-                <div><div className="section-kicker">YOUR MONTH, AT A GLANCE</div><h2 id="calendar-title">{monthName}</h2></div>
+                <div>
+                  <div className="section-kicker">YOUR MONTH, AT A GLANCE</div>
+                  <div className="calendar-title-row">
+                    <h2 id="calendar-title" aria-live="polite">{monthName}</h2>
+                    <div className="calendar-month-controls" role="group" aria-label="Calendar month navigation">
+                      <button
+                        className="calendar-nav-button"
+                        type="button"
+                        aria-label="Previous month"
+                        disabled={!viewedMonth}
+                        onClick={() =>
+                          setViewedMonth((current) =>
+                            current ? new Date(current.getFullYear(), current.getMonth() - 1, 1) : current,
+                          )
+                        }
+                      >
+                        <Icon name="chevron-left" size={15} />
+                      </button>
+                      <button
+                        className="calendar-nav-button"
+                        type="button"
+                        aria-label="Next month"
+                        disabled={!viewedMonth}
+                        onClick={() =>
+                          setViewedMonth((current) =>
+                            current ? new Date(current.getFullYear(), current.getMonth() + 1, 1) : current,
+                          )
+                        }
+                      >
+                        <Icon name="chevron" size={15} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
                 <span className="calendar-page-count">{String(eventDays.size).padStart(2, "0")} <span>dates</span></span>
               </div>
               <div className="mini-calendar" aria-label={`${monthName} calendar`}>
@@ -278,16 +346,32 @@ export default function Home() {
             </div>
             <div className="course-grid">
               {courses.map((course, index) => (
-                <Link className="course-card" href={`/courses/${course.id}`} key={course.id}>
-                  <div className={`course-monogram course-${colorFor(index)}`}>{initials(course)}</div>
-                  <div className="course-copy"><div className="course-code">{course.code || "COURSE"}</div><h3>{course.name}</h3><p>{course.term || course.school}</p></div>
-                  <div className="course-card-foot"><span><span className={`course-dot course-dot-${colorFor(index)}`} />{course.events.length} important dates</span><Icon name="chevron" size={16} /></div>
-                </Link>
+                <article className="course-card" key={course.id}>
+                  <Link className="course-card-content" href={`/courses/${course.id}`}>
+                    <div className={`course-monogram course-${colorFor(index)}`}>{initials(course)}</div>
+                    <div className="course-copy"><div className="course-code">{course.code || "COURSE"}</div><h3>{course.name}</h3><p>{course.term || course.school}</p></div>
+                    {course.finalExamDatePending && (
+                      <span className="pending-exam-badge">Final exam: check department schedule</span>
+                    )}
+                    <div className="course-card-foot"><span><span className={`course-dot course-dot-${colorFor(index)}`} />{course.events.length} important dates</span><Icon name="chevron" size={16} /></div>
+                  </Link>
+                  <button
+                    className="course-delete-button"
+                    type="button"
+                    aria-label={`Delete ${course.code || course.name}`}
+                    title="Delete course"
+                    disabled={deletingCourseId === course.id}
+                    onClick={() => void deleteCourse(course)}
+                  >
+                    <Icon name="trash" size={15} />
+                  </button>
+                </article>
               ))}
               {!isLoading && courses.length === 0 && !loadError && (
                 <div className="course-empty"><span className="course-empty-mark">+</span><div><strong>Start with a course</strong><p>Add a syllabus or enter course details manually.</p></div><Link href="/courses/new" aria-label="Add your first course">→</Link></div>
               )}
             </div>
+            {courseDeleteError && <div className="dashboard-error" role="alert">{courseDeleteError}</div>}
           </section>
 
           <footer className="dashboard-footer"><BrandMark /><span>One semester at a time.</span><span className="footer-right">MADE FOR THE BUSY BITS</span></footer>

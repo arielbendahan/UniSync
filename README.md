@@ -1,6 +1,6 @@
 # UniSync
 
-UniSync helps organize course dates from a syllabus. The first workflow supports PDF upload, AI-assisted date suggestions, source quote/page review, editing, and PostgreSQL persistence. Calendar export is a later step.
+UniSync helps organize course dates from a syllabus. The first workflow supports PDF upload, AI-assisted date suggestions, source quote/page review, editing, and PostgreSQL persistence. When a syllabus says the exam department will publish a final exam date later, UniSync saves a reminder with its source quote and page. Calendar export is a later step.
 
 ## Run locally
 
@@ -19,6 +19,8 @@ Requirements: Node.js 22+ and Docker Desktop (or a local PostgreSQL 17 server).
    ```powershell
    npm run db:migrate
    ```
+
+   Run this command again whenever a new database migration is added.
 
 5. Start Next.js:
 
